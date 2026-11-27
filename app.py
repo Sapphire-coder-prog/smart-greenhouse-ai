@@ -6,6 +6,7 @@ import json
 import sys
 
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pandas as pd
@@ -585,8 +586,8 @@ if st.sidebar.button(
             )
 
         st.session_state["last_sync_at"] = (
-            datetime.now().astimezone().strftime(
-                "%d %b %Y, %I:%M:%S %p"
+            datetime.now(ZoneInfo("Asia/Kolkata")).strftime(
+                "%d %b %Y, %I:%M:%S %p IST"
             )
         )
 
