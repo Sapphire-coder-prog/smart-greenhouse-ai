@@ -1,0 +1,74 @@
+
+# ThingSpeak mapping confirmed against the ESP32 firmware.
+# Mapping version 1.0 reflects the current hardware configuration.
+
+[meta]
+mapping_version = "1.0"
+
+[channel]
+upload_interval_seconds = 20
+
+[fields.temperature_c]
+status = "confirmed"
+thingspeak_field = "field2"
+unit_or_meaning = "Air temperature in degrees Celsius"
+calibration = "DHT11; firmware retains last good reading on failure"
+plausible_min = -10
+plausible_max = 60
+
+[fields.humidity_pct]
+status = "confirmed"
+thingspeak_field = "field3"
+unit_or_meaning = "Relative humidity percentage"
+plausible_min = 0
+plausible_max = 100
+
+[fields.soil_raw]
+status = "not_available"
+thingspeak_field = "pending"
+unit_or_meaning = "Raw soil ADC value is not uploaded separately"
+plausible_min = "pending"
+plausible_max = "pending"
+
+[fields.soil_moisture_pct]
+status = "confirmed"
+thingspeak_field = "field1"
+unit_or_meaning = "Soil moisture percentage calculated by ESP32"
+derived_from = "ESP32 soil ADC reading"
+calibration_dry = 3200
+calibration_wet = 1400
+
+[fields.light_raw]
+status = "confirmed"
+thingspeak_field = "field4"
+unit_or_meaning = "Raw LDR ADC reading; higher means darker"
+plausible_min = 0
+plausible_max = 4095
+
+[fields.light_status]
+status = "pending"
+thingspeak_field = "pending"
+unit_or_meaning = "Derived by software from light_raw; not uploaded separately"
+allowed_labels = "pending"
+derived_from = "light_raw"
+threshold = 3000
+
+[fields.rain_raw]
+status = "not_available"
+thingspeak_field = "pending"
+unit_or_meaning = "Raw rain ADC reading is not uploaded separately"
+plausible_min = "pending"
+plausible_max = "pending"
+
+[fields.rain_status]
+status = "confirmed"
+thingspeak_field = "field5"
+unit_or_meaning = "Rain status: 1 means raining, 0 means not raining"
+allowed_labels = "raining, not_raining"
+derived_from = "ESP32 rain sensor threshold"
+threshold = 2500
+
+[fields.pump_state]
+status = "confirmed"
+thingspeak_field = "field6"
+unit_or_meaning = "Pump state: 1 means ON, 0 means OFF"

@@ -1,0 +1,19 @@
+# General application settings. Contains NO secrets (those live in .env).
+# Text values must be wrapped in "double quotes".
+
+[app]
+name = "Smart Greenhouse AI"
+
+# Timezone used for DISPLAYING times. Data is always stored in UTC.
+# Use an IANA name such as "UTC", "Europe/London" or "America/New_York".
+# Change this to the greenhouse's local timezone once it is confirmed.
+timezone = "UTC"
+
+# One of: DEBUG, INFO, WARNING, ERROR
+log_level = "INFO"
+
+[paths]
+# Relative paths are resolved from the project's root folder.
+# Nothing is created yet: the database arrives in Step 4.
+data_dir = "data"
+database_file = "greenhouse.db"

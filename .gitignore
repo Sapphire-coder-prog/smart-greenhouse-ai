@@ -1,0 +1,39 @@
+
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local database and generated data
+/data/*
+!/data/ml/
+/data/ml/*
+!/data/ml/isolation_forest_model.joblib
+!/data/ml/anomaly_predictions.csv
+!/data/ml/anomaly_experiment_report.json
+
+# Python environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Editor configuration
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

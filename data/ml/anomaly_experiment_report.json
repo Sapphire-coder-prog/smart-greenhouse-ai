@@ -1,0 +1,128 @@
+{
+    "experiment": "exploratory_environmental_anomaly_detection",
+    "algorithm": "IsolationForest",
+    "total_source_records": 100,
+    "excluded_records": 46,
+    "training_observations": 54,
+    "features": [
+        "soil_moisture_pct",
+        "temperature_c",
+        "humidity_pct",
+        "light_raw"
+    ],
+    "model_configuration": {
+        "n_estimators": 200,
+        "contamination": 0.05,
+        "random_state": 42
+    },
+    "isolation_forest": {
+        "flagged_count": 3,
+        "flagged_entry_ids": [
+            "119",
+            "136",
+            "86"
+        ]
+    },
+    "iqr_baseline": {
+        "method": "1.5 times the interquartile range",
+        "flagged_count": 6,
+        "flagged_entry_ids": [
+            "119",
+            "90",
+            "91",
+            "97",
+            "98",
+            "99"
+        ],
+        "feature_details": {
+            "soil_moisture_pct": {
+                "q1": 0.0,
+                "q3": 89.75,
+                "iqr": 89.75,
+                "lower_fence": -134.625,
+                "upper_fence": 224.375,
+                "flagged_count": 0
+            },
+            "temperature_c": {
+                "q1": 22.2,
+                "q3": 24.25,
+                "iqr": 2.0500000000000007,
+                "lower_fence": 19.125,
+                "upper_fence": 27.325000000000003,
+                "flagged_count": 0
+            },
+            "humidity_pct": {
+                "q1": 74.725,
+                "q3": 81.275,
+                "iqr": 6.550000000000011,
+                "lower_fence": 64.89999999999998,
+                "upper_fence": 91.10000000000002,
+                "flagged_count": 0
+            },
+            "light_raw": {
+                "q1": 1611.75,
+                "q3": 2150.25,
+                "iqr": 538.5,
+                "lower_fence": 804.0,
+                "upper_fence": 2958.0,
+                "flagged_count": 6
+            }
+        }
+    },
+    "comparison": {
+        "overlap_count": 1,
+        "overlap_entry_ids": [
+            "119"
+        ],
+        "union_count": 8,
+        "jaccard_similarity": 0.125
+    },
+    "sensitivity_analysis": {
+        "0.03": {
+            "assumed_contamination": 0.03,
+            "flagged_count": 2,
+            "flagged_entry_ids": [
+                "119",
+                "136"
+            ]
+        },
+        "0.05": {
+            "assumed_contamination": 0.05,
+            "flagged_count": 3,
+            "flagged_entry_ids": [
+                "86",
+                "119",
+                "136"
+            ]
+        },
+        "0.1": {
+            "assumed_contamination": 0.1,
+            "flagged_count": 6,
+            "flagged_entry_ids": [
+                "84",
+                "86",
+                "87",
+                "97",
+                "119",
+                "136"
+            ]
+        }
+    },
+    "interpretation": {
+        "meaning": "A flagged observation is unusual relative to this small dataset under the selected method.",
+        "not_established": [
+            "Plant disease",
+            "Plant health",
+            "Sensor failure",
+            "Future environmental conditions",
+            "Plant growth"
+        ],
+        "evaluation_warning": "No ground-truth anomaly labels are available. Flag counts and baseline agreement are descriptive, not accuracy or predictive-performance metrics."
+    },
+    "limitations": [
+        "Only a small number of complete observations are available.",
+        "Observations cover a short and discontinuous time period.",
+        "The model has no verified normal/anomalous labels.",
+        "The model describes this dataset and is not yet validated for deployment or future sensor readings."
+    ]
+}
