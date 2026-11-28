@@ -66,6 +66,7 @@ from greenhouse.plant_library import (
     add_custom_plant,
     delete_plant,
     add_observation,
+    set_active_sensor_plant,
 )
 
 
@@ -390,6 +391,10 @@ st.markdown(
 # ---------- Workspace and data ----------
 
 workspace = load_workspace(DATA_DIR)
+
+workspace.setdefault("active_sensor_plant_id", None)
+workspace.setdefault("sensor_assignment_history", [])
+
 profile = workspace["profile"]
 plants = workspace["plants"]
 
@@ -493,14 +498,16 @@ def render_plant_card(plant, key_prefix="plant"):
             elif plant.get("image_credit"):
                 st.caption(plant["image_credit"])
 
-        if st.button(
+            if st.button(
             "Remove plant",
             key=f"{key_prefix}_remove_{plant['id']}",
         ):
-            delete_plant(workspace, plant["id"])
-            persist()
-            st.rerun()
+                if workspace.get("active_sensor_plant_id")  == plant["id"]:
+                    set_active_sensor_plant(workspace, None)
 
+                delete_plant(workspace, plant["id"])
+                persist()
+                st.rerun()
 
 # ---------- Sidebar ----------
 
@@ -561,10 +568,51 @@ st.sidebar.caption(
 
 st.sidebar.divider()
 
+# ---------- Active soil sensor plant ----------
+
+st.sidebar.markdown("### SOIL SENSOR ASSIGNMENT")
+
+plant_options = [None] + [plant["id"] for plant in plants]
+
+active_plant_id = workspace.get("active_sensor_plant_id")
+
+# Handle a plant that was deleted while selected.
+if active_plant_id not in plant_options:
+    set_active_sensor_plant(workspace, None)
+    persist()
+    active_plant_id = None
+
+plant_names = {
+    plant["id"]: plant["name"]
+    for plant in plants
+}
+
+selected_plant_id = st.sidebar.selectbox(
+    "Currently measuring soil in",
+    options=plant_options,
+    index=plant_options.index(active_plant_id),
+    format_func=lambda plant_id: (
+        "No plant selected"
+        if plant_id is None
+        else plant_names.get(plant_id, "Unknown plant")
+    ),
+    key="sensor_plant_selector",
+)
+
+if selected_plant_id != workspace.get("active_sensor_plant_id"):
+    set_active_sensor_plant(workspace, selected_plant_id)
+    persist()
+
+st.sidebar.caption(
+    "Select the plant whose pot currently contains the soil moisture probe. "
+    "Temperature, light and rain readings remain greenhouse-level."
+)
+
+st.sidebar.divider()
+
 # ---------- Data connection and automatic inference ----------
 
 st.sidebar.markdown("### DATA CONNECTION")
-
 st.sidebar.caption(
     "Fetch the latest sensor entries from ThingSpeak "
     "and store them in your local database."
@@ -581,8 +629,12 @@ if st.sidebar.button(
     try:
         with st.spinner("Fetching and processing sensor data..."):
             sync_result = run_sync(
-                project_root=PROJECT_ROOT,
-                results=100,
+            project_root=PROJECT_ROOT,
+            results=100,
+            assignment_history=workspace.get(
+                "sensor_assignment_history",
+                [],
+            ),
             )
 
         st.session_state["last_sync_at"] = (
@@ -841,14 +893,9 @@ if page == "Overview":
 
             values = [
                 (
-                    "Soil moisture",
-                    latest.get("soil_moisture_pct"),
-                    "%",
-                ),
-                (
                     "Temperature",
                     latest.get("temperature_c"),
-                    " °C",
+                    " °C ",
                 ),
                 (
                     "Humidity",
@@ -893,6 +940,58 @@ if page == "Overview":
                 "These are greenhouse-level readings, "
                 "not individual measurements for each plant."
             )
+            # Plant-specific soil moisture
+            st.markdown("**Plant-specific soil moisture**")
+
+            if selected_plant_id is None:
+                st.info(
+                "Select a plant in the sidebar to view its soil moisture readings."
+                )
+
+            elif "plant_id" not in df.columns:
+                st.info(
+                "Plant assignment data is not available in the database yet."
+                )
+
+            else:
+                plant_records = df[
+                    df["plant_id"] == selected_plant_id
+                ].copy()
+
+                plant_records["soil_moisture_pct"] = pd.to_numeric(
+                    plant_records["soil_moisture_pct"],
+                    errors="coerce",
+                )
+
+                plant_records = plant_records.dropna(
+                subset=["soil_moisture_pct"]
+                )
+
+                if plant_records.empty:
+                    st.info(
+                        "No soil moisture readings have been assigned to "
+                        f"{plant_names.get(selected_plant_id, 'this plant')} yet. "
+                        "Select this plant before your next sensor sync."
+                    )
+                else:
+                    latest_soil = plant_records.iloc[-1]
+
+                    st.metric(
+                        f"{plant_names.get(selected_plant_id, 'Selected plant')} "
+                        "soil moisture",
+                        f"{latest_soil['soil_moisture_pct']:.1f}%",
+                    )
+
+                    chart_data = plant_records[
+                    ["recorded_at", "soil_moisture_pct"]
+                    ].sort_values("recorded_at")
+
+                    st.line_chart(
+                    chart_data.set_index("recorded_at")[
+                        "soil_moisture_pct"
+                    ],
+                    y_label="Soil moisture (%)",
+                )
 
     st.divider()
 

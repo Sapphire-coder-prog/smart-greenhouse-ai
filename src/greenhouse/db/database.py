@@ -15,6 +15,7 @@ from greenhouse.processing.normalizer import NormalizedRecord
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sensor_records (
     entry_id INTEGER PRIMARY KEY,
+    plant_id TEXT,
     recorded_at TEXT NOT NULL,
     fetched_at TEXT NOT NULL,
     soil_moisture_pct REAL,
@@ -49,19 +50,29 @@ class Database:
         self.database_path = Path(database_path)
 
     def connect(self) -> sqlite3.Connection:
-        self.database_path.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
     def initialize(self) -> None:
+        """Create tables and safely migrate existing databases."""
         with closing(self.connect()) as connection:
             with connection:
                 connection.executescript(SCHEMA)
+
+                columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        "PRAGMA table_info(sensor_records)"
+                    ).fetchall()
+                }
+
+                if "plant_id" not in columns:
+                    connection.execute(
+                        "ALTER TABLE sensor_records ADD COLUMN plant_id TEXT"
+                    )
 
     def health_check(self) -> bool:
         try:
@@ -105,44 +116,60 @@ class Database:
     def _insert_record(
         connection: sqlite3.Connection,
         record: NormalizedRecord,
+        plant_id: str | None = None,
     ) -> bool:
         cursor = connection.execute(
             """
             INSERT OR IGNORE INTO sensor_records (
-                entry_id, recorded_at, fetched_at,
+                entry_id, plant_id, recorded_at, fetched_at,
                 soil_moisture_pct, temperature_c,
                 humidity_pct, light_raw, rain_status,
                 pump_state, is_valid, is_complete,
                 missing_fields, invalid_fields, raw_payload
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            Database._record_values(record),
+            (
+                record.entry_id,
+                plant_id,
+                *Database._record_values(record)[1:],
+            ),
         )
         return cursor.rowcount == 1
 
-    def save_record(self, record: NormalizedRecord) -> bool:
-        """Save one record. Return False if entry_id already exists."""
+    def save_record(
+        self,
+        record: NormalizedRecord,
+        plant_id: str | None = None,
+    ) -> bool:
+        """Save one record with an optional plant assignment."""
         with closing(self.connect()) as connection:
             with connection:
-                return self._insert_record(connection, record)
+                return self._insert_record(connection, record, plant_id)
 
     def save_records_with_ids(
         self,
         records: tuple[NormalizedRecord, ...],
+        plant_ids_by_entry_id: dict[int, str | None] | None = None,
     ) -> tuple[int, ...]:
         """Atomically save records and return IDs newly inserted."""
         inserted_ids = []
+        plant_ids_by_entry_id = plant_ids_by_entry_id or {}
 
         with closing(self.connect()) as connection:
             with connection:
                 for record in records:
-                    if self._insert_record(connection, record):
+                    plant_id = plant_ids_by_entry_id.get(record.entry_id)
+
+                    if self._insert_record(connection, record, plant_id):
                         inserted_ids.append(record.entry_id)
 
         return tuple(inserted_ids)
 
-    def save_records(self, records: tuple[NormalizedRecord, ...]) -> int:
+    def save_records(
+        self,
+        records: tuple[NormalizedRecord, ...],
+    ) -> int:
         """Save multiple records and return the number inserted."""
         return len(self.save_records_with_ids(records))
 

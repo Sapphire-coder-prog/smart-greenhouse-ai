@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -95,6 +95,8 @@ def load_workspace(data_dir: Path) -> dict:
             },
             "plants": [],
             "observations": [],
+            "active_sensor_plant_id": None,
+            "sensor_assignment_history": [],
         }
         save_workspace(data_dir, workspace)
         return workspace
@@ -111,9 +113,11 @@ def load_workspace(data_dir: Path) -> dict:
     if not isinstance(workspace, dict):
         raise RuntimeError("plant_workspace.json must contain a JSON object.")
 
-    workspace.setdefault("profile", {})
+        workspace.setdefault("profile", {})
     workspace.setdefault("plants", [])
     workspace.setdefault("observations", [])
+    workspace.setdefault("active_sensor_plant_id", None)
+    workspace.setdefault("sensor_assignment_history", [])
 
     return workspace
 
@@ -231,3 +235,40 @@ def add_observation(
         "leaf_count": leaf_count,
         "notes": notes.strip(),
     })
+def set_active_sensor_plant(
+    workspace: dict,
+    plant_id: str | None,
+    changed_at: datetime | None = None,
+) -> bool:
+    """Change the plant currently connected to the soil sensor.
+
+    A history event is added only when the selected plant changes.
+    """
+    valid_ids = {
+        plant.get("id")
+        for plant in workspace.get("plants", [])
+    }
+
+    if plant_id is not None and plant_id not in valid_ids:
+        raise ValueError("Selected plant does not exist in the workspace.")
+
+    previous_id = workspace.get("active_sensor_plant_id")
+
+    if previous_id == plant_id:
+        return False
+
+    timestamp = changed_at or datetime.now(timezone.utc)
+
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        raise ValueError("changed_at must be timezone-aware.")
+
+    workspace.setdefault("sensor_assignment_history", [])
+    workspace["sensor_assignment_history"].append(
+        {
+            "plant_id": plant_id,
+            "changed_at": timestamp.astimezone(timezone.utc).isoformat(),
+        }
+    )
+
+    workspace["active_sensor_plant_id"] = plant_id
+    return True
